@@ -97,7 +97,7 @@ jobs:
           fi
 
           if want yarn; then
-            docker buildx build --builder default -t "$IMAGE:yarn" -f node/Dockerfile-yarn node
+            docker buildx build --builder default --provenance=false --sbom=false -t "$IMAGE:yarn" -f node/Dockerfile-yarn node
             publish yarn
             echo "- \`yarn\` => yarn" >> "$GITHUB_STEP_SUMMARY"
           elif want pnpm; then
@@ -105,7 +105,7 @@ jobs:
           fi
 
           if want pnpm; then
-            docker buildx build --builder default -t "$IMAGE:pnpm" -f node/Dockerfile-pnpm node
+            docker buildx build --builder default --provenance=false --sbom=false -t "$IMAGE:pnpm" -f node/Dockerfile-pnpm node
             publish pnpm
             echo "- \`pnpm\` => pnpm" >> "$GITHUB_STEP_SUMMARY"
           fi
