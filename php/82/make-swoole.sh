@@ -1,2 +1,2 @@
 #!/bin/bash
-docker build -t=suconghou/php:8.2.36_swoole_6.2.6 . -f Dockerfile-swoole
+docker build -t=suconghou/php:8.2.37_swoole_6.3.1 . -f Dockerfile-swoole
