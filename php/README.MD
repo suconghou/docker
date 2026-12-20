@@ -60,7 +60,7 @@ php.ini 里默认 `opcache.jit=tracing` / `opcache.jit_buffer_size=64M`
 
 - mongodb
 
-`swoole` `8.6.1_swoole_6.3.1` 在 `mongo` 基础上增加
+`swoole` `8.6.1_swoole_6.3.2` 在 `mongo` 基础上增加
 
 - swoole
 
@@ -81,9 +81,9 @@ php.ini 里默认 `opcache.jit=tracing` / `opcache.jit_buffer_size=64M`
 | msgpack | 3.0.1 |
 | igbinary | 3.2.17RC1 |
 | imagick | 3.8.1 |
-| apcu | 5.1.28 |
+| apcu | 5.2.0 |
 | mongodb | 2.6.0 |
-| swoole | 6.3.1 |
+| swoole | 6.3.2 |
 
 ## 构建
 
