@@ -1,0 +1,131 @@
+diff --git a/src/php7/igbinary.c b/src/php7/igbinary.c
+index 17eee3ca..b0a14185 100644
+--- a/src/php7/igbinary.c
++++ b/src/php7/igbinary.c
+@@ -2601,7 +2601,7 @@ zend_always_inline static int igbinary_unserialize_array(struct igbinary_unseria
+ 		if (IGB_NEEDS_MORE_DATA(igsd, 1)) {
+ 			zend_error(E_WARNING, "igbinary_unserialize_array: end-of-data");
+ cleanup:
+-			zval_dtor(z);
++			zval_ptr_dtor_nogc(z);
+ 			ZVAL_NULL(z);
+ 			return 1;
+ 		}
+@@ -2759,7 +2759,7 @@ inline static int igbinary_unserialize_object_properties(struct igbinary_unseria
+ 
+ 		if (IGB_NEEDS_MORE_DATA(igsd, 1)) {
+ 			zend_error(E_WARNING, "igbinary_unserialize_object_properties: end-of-data");
+-			zval_dtor(z);
++			zval_ptr_dtor_nogc(z);
+ 			ZVAL_NULL(z);
+ 			return 1;
+ 		}
+@@ -2778,13 +2778,13 @@ inline static int igbinary_unserialize_object_properties(struct igbinary_unseria
+ 			{
+ 				zend_long key_index = 0;
+ 				if (UNEXPECTED(igbinary_unserialize_long(igsd, key_type, &key_index))) {
+-					zval_dtor(z);
++					zval_ptr_dtor_nogc(z);
+ 					ZVAL_UNDEF(z);
+ 					return 1;
+ 				}
+ 				key_str = zend_long_to_str(key_index);
+ 				if (UNEXPECTED(key_str == NULL)) {
+-					zval_dtor(z);
++					zval_ptr_dtor_nogc(z);
+ 					ZVAL_UNDEF(z);
+ 					return 1;
+ 				}
+@@ -2795,7 +2795,7 @@ inline static int igbinary_unserialize_object_properties(struct igbinary_unseria
+ 			case igbinary_type_string_id32:
+ 				key_str = igbinary_unserialize_string(igsd, key_type);
+ 				if (UNEXPECTED(key_str == NULL)) {
+-					zval_dtor(z);
++					zval_ptr_dtor_nogc(z);
+ 					ZVAL_UNDEF(z);
+ 					return 1;
+ 				}
+@@ -2806,7 +2806,7 @@ inline static int igbinary_unserialize_object_properties(struct igbinary_unseria
+ 			case igbinary_type_string64:
+ 				key_str = igbinary_unserialize_chararray(igsd, key_type, 1);
+ 				if (UNEXPECTED(key_str == NULL)) {
+-					zval_dtor(z);
++					zval_ptr_dtor_nogc(z);
+ 					ZVAL_UNDEF(z);
+ 					return 1;
+ 				}
+@@ -2818,7 +2818,7 @@ inline static int igbinary_unserialize_object_properties(struct igbinary_unseria
+ 				continue;  /* Skip unserializing this element, serialized with no value. In C, this applies to loop, not switch. */
+ 			default:
+ 				zend_error(E_WARNING, "igbinary_unserialize_object_properties: unknown key type '%02x', position %zu", key_type, (size_t)IGB_BUFFER_OFFSET(igsd));
+-				zval_dtor(z);
++				zval_ptr_dtor_nogc(z);
+ 				ZVAL_UNDEF(z);
+ 				return 1;
+ 		}
+diff --git a/src/php7/igbinary.c b/src/php7/igbinary.c
+index 04048c6..9c2d77c 100644
+--- a/src/php7/igbinary.c
++++ b/src/php7/igbinary.c
+@@ -3171,7 +3171,11 @@ zend_always_inline static int igbinary_unserialize_object(struct igbinary_unseri
+ 		zval user_func;
+ 		zval retval;
+ 		zval args[1];
++#if PHP_VERSION_ID >= 80600
++		zend_string *user_func_name;
++#else
+ 		const char* user_func_name;
++#endif
+ 
+ 		/* Try to find class directly */
+ 		if (EXPECTED((ce = zend_lookup_class(class_name)) != NULL)) {
+@@ -3181,14 +3185,22 @@ zend_always_inline static int igbinary_unserialize_object(struct igbinary_unseri
+ 
+ 		user_func_name = PG(unserialize_callback_func);
+ 		/* Check for unserialize callback */
++#if PHP_VERSION_ID >= 80600
++		if ((user_func_name == NULL) || (ZSTR_LEN(user_func_name) == 0)) {
++#else
+ 		if ((user_func_name == NULL) || (user_func_name[0] == '\0')) {
++#endif
+ 			incomplete_class = 1;
+ 			ce = PHP_IC_ENTRY;
+ 			break;
+ 		}
+ 
+ 		/* Call unserialize callback */
++#if PHP_VERSION_ID >= 80600
++		ZVAL_STR(&user_func, zend_string_dup(user_func_name, false));
++#else
+ 		ZVAL_STRING(&user_func, user_func_name);
++#endif
+ 		ZVAL_STR(&args[0], class_name);
+ 		if (call_user_function(CG(function_table), NULL, &user_func, &retval, 1, args) != SUCCESS) {
+ 			php_error_docref(NULL, E_WARNING, "defined (%s) but not found", Z_STRVAL(user_func));
+@@ -3199,21 +3211,24 @@ zend_always_inline static int igbinary_unserialize_object(struct igbinary_unseri
+ 		}
+ 		/* FIXME: always safe? */
+ 		zval_ptr_dtor(&retval);
+-		zval_ptr_dtor_str(&user_func);
+ 
+ 		/* User function call may have raised an exception */
+ 		if (EG(exception)) {
+ 			zend_string_release_ex(class_name, 0);
++			zval_ptr_dtor_str(&user_func);
+ 			return 1;
+ 		}
+ 
+ 		/* The callback function may have defined the class */
+ 		ce = zend_lookup_class(class_name);
+ 		if (!ce) {
+-			php_error_docref(NULL, E_WARNING, "Function %s() hasn't defined the class it was called for", PG(unserialize_callback_func));
++			/* Keep using our own copy of the name: the callback may have
++			 * changed unserialize_callback_func, releasing the ini string */
++			php_error_docref(NULL, E_WARNING, "Function %s() hasn't defined the class it was called for", Z_STRVAL(user_func));
+ 			incomplete_class = true;
+ 			ce = PHP_IC_ENTRY;
+ 		}
++		zval_ptr_dtor_str(&user_func);
+ 	} while (0);
+ 
+ 	if (IGBINARY_IS_NOT_UNSERIALIZABLE(ce)) {
