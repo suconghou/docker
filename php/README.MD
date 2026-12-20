@@ -30,7 +30,7 @@ https://github.com/suconghou/docker/tree/master/php
 | `php/82` | `8.2.37` | 8.2 已 EOL,保留最后一个版本 |
 
 每个版本一个目录,目录下自带四个 Dockerfile 和四个 make 脚本,不再有外层目录。
-各版本目录之间只差 php 版本号(82/83/84 未启用 opcache JIT),升级时同步改
+各版本目录之间基本只差 php/扩展版本号(82/83/84 未启用 opcache JIT;86 额外带 PHP 8.6 兼容补丁),升级时同步改
 
 ## tags
 
@@ -60,11 +60,16 @@ php.ini 里默认 `opcache.jit=tracing` / `opcache.jit_buffer_size=64M`
 
 - mongodb
 
-`swoole` `8.6.1_swoole_6.3.2` 在 `mongo` 基础上增加
+`swoole` `8.5.14_swoole_6.3.2` 在 `mongo` 基础上增加
 
 - swoole
 
 此标签**不含** fpm,只有 cli
+
+> 注意: swoole 6.3.x 上游不支持 PHP 8.6(`php_swoole_private.h` 硬编码
+> `#error "require PHP version 8.5 or earlier"`,issue #6576 回复暂无时间表),
+> 因此 8.6 系列暂无 `8.6.1_swoole_*` 标签,浮动 `swoole` 仍指向 8.5 系列。
+> 等 swoole 上游适配 8.6 后再补构建。
 
 ## 版本
 
@@ -77,13 +82,16 @@ php.ini 里默认 `opcache.jit=tracing` / `opcache.jit_buffer_size=64M`
 | freetype | 2.15.0 |
 | libzip | 1.12.1 |
 | ImageMagick | 7.1.2-38 |
-| redis | 6.3.0 |
+| redis | 6.3.0(8.6 用 6.4.0RC3,适配 PHP 8.6) |
 | msgpack | 3.0.1 |
 | igbinary | 3.2.17RC1 |
 | imagick | 3.8.1 |
 | apcu | 5.2.0 |
 | mongodb | 2.6.0 |
 | swoole | 6.3.2 |
+
+8.6 目录额外带 `igbinary-php86.patch` / `imagick-php86.patch` / `msgpack-php86.patch`,
+构建时给对应扩展打补丁以兼容 PHP 8.6;phpredis 在 8.6 用 6.4.0RC3。
 
 ## 构建
 
